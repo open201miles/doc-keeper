@@ -183,7 +183,7 @@ print(report["summary"])
 Kopiere den folgenden Prompt in deinen KI-Assistenten, um `doc-keeper` sicher in einer isolierten virtuellen Umgebung zu installieren und zu prüfen (maschinenlesbare Details in [`llms.txt`](llms.txt), [`llm.txt`](llm.txt) und [`SKILL.md`](SKILL.md)):
 
 ```text
-Installiere und verifiziere https://github.com/ellmos-ai/doc-keeper (bevorzuge einen gepinnten Commit oder ein Release-Tag; führe niemals ungeprüfte curl|sh-Pipes aus):
+Installiere und verifiziere https://github.com/open201miles/doc-keeper (bevorzuge einen gepinnten Commit oder ein Release-Tag; führe niemals ungeprüfte curl|sh-Pipes aus):
 1. Lies zuerst llms.txt und SKILL.md im Repo-Root.
 2. Erstelle eine isolierte Python-Umgebung (.venv) und führe `pip install -e .` aus.
 3. Prüfe die Installation mit `python -m doc_keeper --help`, `python -m doc_keeper audit . --json` und `python -m pytest -ra -v` und berichte die Ergebnisse.

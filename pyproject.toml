@@ -43,11 +43,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ellmos-ai/doc-keeper"
-Repository = "https://github.com/ellmos-ai/doc-keeper"
-Documentation = "https://github.com/ellmos-ai/doc-keeper#readme"
-Issues = "https://github.com/ellmos-ai/doc-keeper/issues"
-Changelog = "https://github.com/ellmos-ai/doc-keeper/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/open201miles/doc-keeper"
+Repository = "https://github.com/open201miles/doc-keeper"
+Documentation = "https://github.com/open201miles/doc-keeper#readme"
+Issues = "https://github.com/open201miles/doc-keeper/issues"
+Changelog = "https://github.com/open201miles/doc-keeper/blob/main/CHANGELOG.md"
 
 [project.scripts]
 doc-keeper = "doc_keeper.cli:main"

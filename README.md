@@ -183,7 +183,7 @@ print(report["summary"])
 Copy the prompt below into your coding assistant to install and verify `doc-keeper` safely in an isolated virtual environment (for machine-readable details see [`llms.txt`](llms.txt), [`llm.txt`](llm.txt), and [`SKILL.md`](SKILL.md)):
 
 ```text
-Install and verify https://github.com/ellmos-ai/doc-keeper (prefer a pinned commit or release tag; never run unverified curl|sh pipes):
+Install and verify https://github.com/open201miles/doc-keeper (prefer a pinned commit or release tag; never run unverified curl|sh pipes):
 1. Read llms.txt and SKILL.md in the repository root first.
 2. Create an isolated Python virtual environment (.venv) and run `pip install -e .`.
 3. Verify the installation with `python -m doc_keeper --help`, `python -m doc_keeper audit . --json`, and `python -m pytest -ra -v`, then report the results.

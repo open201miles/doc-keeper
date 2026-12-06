@@ -82,7 +82,7 @@ def test_pep621_and_pep561_metadata():
     )
     assert len(project.get("keywords", [])) >= 5
     urls = project.get("urls", {})
-    assert "Repository" in urls and "ellmos-ai/doc-keeper" in urls["Repository"]
+    assert "Repository" in urls and "open201miles/doc-keeper" in urls["Repository"]
     assert "Issues" in urls
 
     # Package data
