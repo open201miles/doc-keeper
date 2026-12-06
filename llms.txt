@@ -6,7 +6,7 @@
 - Version: `0.1.0`
 - License: `MIT`
 - Language / Runtime: Python `>=3.10` (zero third-party runtime dependencies; stdlib only)
-- Repository: `https://github.com/ellmos-ai/doc-keeper`
+- Repository: `https://github.com/open201miles/doc-keeper`
 - Product Skill: `SKILL.md`
 - Bilingual Docs: `README.md` (EN), `README_de.md` (DE)
 - Agent Role Prompts: `prompts/DOC-KEEPER.en.md`, `prompts/DOC-KEEPER.de.md`

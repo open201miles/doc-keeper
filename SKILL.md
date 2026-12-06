@@ -7,7 +7,7 @@ description: >
   from markdown documentation and classifies discrepancies into unintended_erosion,
   planned_terraforming_pending, or completed_terraforming_doc_lag.
 license: MIT
-homepage: https://github.com/ellmos-ai/doc-keeper
+homepage: https://github.com/open201miles/doc-keeper
 ---
 
 # doc-keeper — Product Skill (P-022)
