@@ -125,6 +125,11 @@ def test_manifest_schema_and_roles():
     assert manifest.get("status") == "active"
     assert manifest.get("visibility") == "public"
 
+    ui = manifest.get("ui")
+    assert isinstance(ui, dict), "ui declaration must be a dict (PB-7)"
+    assert ui.get("agent_only") is False
+    assert ui.get("surfaces") == ["/notizen", "/modules"]
+
     roles = manifest.get("roles", [])
     assert len(roles) >= 1
     assert roles[0].get("id") == "doc-keeper"
