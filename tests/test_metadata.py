@@ -204,6 +204,13 @@ def test_community_health_files_bilingual_and_templates():
     assert "labels: enhancement" in feat_tpl
     assert "security/advisories" in cfg_tpl
 
+    # SECURITY.md: no dead mailbox; PVR link plus detail-free issue fallback (EN + DE)
+    security = _read_text("SECURITY.md")
+    for dead in ("security@ellmos.ai", "security@open-bricks.org", "lukas@open-bricks.org", "support@lukasgeiger.com"):
+        assert dead not in security
+    assert "security/advisories/new" in security
+    assert security.count("issues/new?title=Security%20contact%20request") == 2
+
 
 def test_dogfood_self_audit_clean():
     """Verify doc-keeper's own documentation claims align 100% with codebase reality."""

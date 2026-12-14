@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Security contact fallback (2026-12-14): `SECURITY.md` no longer names the undeliverable `security@` mailbox. Reports go through GitHub Private Vulnerability Reporting; while that form is not enabled, a detail-free "Security contact request" issue is the fallback. Handling is best effort. Added a German section and a contract assertion in `tests/test_metadata.py`.
 - CI: Added `.github/workflows/ci.yml` (read-only `contents` permission, no publish step) running `pytest` on `ubuntu-latest` for Python 3.10, 3.11 and 3.12, modelled on the sister repositories of the organization.
 - Discoverability, Bilingual Architecture & Policy P-022 (Path B):
   - Added dark-mode terminal workflow vector asset (`assets/terminal-workflow.svg`) and embedded it in `README.md` and `README_de.md`.
