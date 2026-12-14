@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- CI: Added `.github/workflows/ci.yml` (read-only `contents` permission, no publish step) running `pytest` on `ubuntu-latest` for Python 3.10, 3.11 and 3.12, modelled on the sister repositories of the organization.
 - Discoverability, Bilingual Architecture & Policy P-022 (Path B):
   - Added dark-mode terminal workflow vector asset (`assets/terminal-workflow.svg`) and embedded it in `README.md` and `README_de.md`.
   - Added deterministic audit & dispatch Mermaid `sequenceDiagram` alongside the 3-Cause flowchart and synchronized 9-section bilingual navigation (`README.md` & `README_de.md`), Python API quickstart, and verified shields.io badges (`14 passed`, `2026-11-22`).
