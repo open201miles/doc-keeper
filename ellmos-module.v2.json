@@ -23,6 +23,13 @@
     "cli",
     "workflow"
   ],
+  "ui": {
+    "agent_only": false,
+    "surfaces": [
+      "/notizen",
+      "/modules"
+    ]
+  },
   "roles": [
     {
       "id": "doc-keeper",
