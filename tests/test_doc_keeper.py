@@ -66,7 +66,7 @@ def test_three_cause_classifier_and_combinable_decision_rules():
 def test_generic_repo_extractor_and_three_cause_audit(tmp_path: Path):
     # Initialize a real temporary git repo to test all 3 causes end-to-end!
     subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
-    subprocess.run(["git", "-C", str(tmp_path), "config", "user.email", "test@ellmos.ai"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.email", "test@example.com"], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "Test"], check=True)
 
     src_dir = tmp_path / "src"
