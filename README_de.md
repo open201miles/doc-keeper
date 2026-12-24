@@ -10,8 +10,6 @@
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-10b981.svg)](LICENSE)
 [![Null Abhaengigkeiten](https://img.shields.io/badge/Abh%C3%A4ngigkeiten-Null%20(stdlib)-0284c7.svg)](THIRD_PARTY_LICENSES.md)
 [![Typisiert: py.typed](https://img.shields.io/badge/Typisierung-PEP%20561%20(py.typed)-6366f1.svg)](src/doc_keeper/py.typed)
-[![Tests: 14 bestanden](https://img.shields.io/badge/Tests-14%20bestanden%20(100%25)-16a34a.svg)](tests/test_metadata.py)
-[![Geprueft: 2026-11-22](https://img.shields.io/badge/Gepr%C3%BCft-2026--11--22-0f766e.svg)](CHANGELOG.md)
 [![Plattform: Windows | macOS | Linux](https://img.shields.io/badge/Plattform-Windows%20%7C%20macOS%20%7C%20Linux-475569.svg)](ellmos-module.v2.json)
 
 `doc-keeper` (`ellmos-doc-keeper`) ist ein eigenständiges, abhängigkeitsfreies Python-Modul und CLI-Werkzeug für **Open Ocean**, **BACH** und **beliebige Git-Repositories**. Es extrahiert prüfbare Dokumentations-Aussagen (Dateipfade, Python-AST-Symbole) aus Markdown-Dateien und klassifiziert jede Abweichung zwischen Dokumentation und gemessener Code-Realität deterministisch in eine der **3 Ursachen** anhand transparenter, frei kombinierbarer **Entscheidungsverarbeitungsregeln** ([`config/doc_machine.config.json`](config/doc_machine.config.json)).
