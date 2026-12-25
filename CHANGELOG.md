@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased]
+- Per-project claim exceptions, fail-closed configuration, static CLI-flag claims & PB-17 manifest completion (2026-12-25):
+  - Added configurable `claim_exceptions` (`ignore_paths` with exact/basename/`fnmatch` globs, `ignore_symbols`, `ignore_cli_flags`) loadable from `.doc-keeper.json`, `pyproject.toml` (`[tool.doc-keeper]`), `config/doc_machine.config.json`, or `config_override`, reported transparently via `summary.ignored_claims` and `ignored` (`T-20261224-374628261` Point 1).
+  - Hardened `load_doc_machine_config()` and `resolve_doc_machine_dispatch()` to validate JSON/TOML configs, unknown keys, and decision branch names fail-closed via `DocKeeperConfigError` (CLI exit code `2` on `stderr`), replaced shallow updates with recursive deep-merge, and removed hardcoded local developer paths from public defaults (`TASKPLAN #501`).
+  - Implemented static Python AST CLI-flag extraction (`argparse`, `optparse`, `click`/`typer`) and repository-scoped CLI invocation claim matching (`claim_type: "cli_flag"`), optional `doc-keeper audit --fail-on-findings` CI gate, and bilingual IST-vs.-SOLL coverage & boundary documentation (`TASKPLAN #502`).
+  - Completed `ellmos-module.v2.json` with `languages`, `docs`, `description`, `description_i18n`, `package`, and `entrypoints` (`PB-17`; version `0.1.0` strictly frozen).
 - Security contact fallback (2026-12-14): `SECURITY.md` no longer names the undeliverable `security@` mailbox. Reports go through GitHub Private Vulnerability Reporting; while that form is not enabled, a detail-free "Security contact request" issue is the fallback. Handling is best effort. Added a German section and a contract assertion in `tests/test_metadata.py`.
 - CI: Added `.github/workflows/ci.yml` (read-only `contents` permission, no publish step) running `pytest` on `ubuntu-latest` for Python 3.10, 3.11 and 3.12, modelled on the sister repositories of the organization.
 - Discoverability, Bilingual Architecture & Policy P-022 (Path B):

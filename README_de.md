@@ -8,11 +8,11 @@
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-10b981.svg)](LICENSE)
-[![Null Abhaengigkeiten](https://img.shields.io/badge/Abh%C3%A4ngigkeiten-Null%20(stdlib)-0284c7.svg)](THIRD_PARTY_LICENSES.md)
+[![Null Abhängigkeiten](https://img.shields.io/badge/Abh%C3%A4ngigkeiten-Null%20(stdlib)-0284c7.svg)](THIRD_PARTY_LICENSES.md)
 [![Typisiert: py.typed](https://img.shields.io/badge/Typisierung-PEP%20561%20(py.typed)-6366f1.svg)](src/doc_keeper/py.typed)
 [![Plattform: Windows | macOS | Linux](https://img.shields.io/badge/Plattform-Windows%20%7C%20macOS%20%7C%20Linux-475569.svg)](ellmos-module.v2.json)
 
-`doc-keeper` (`ellmos-doc-keeper`) ist ein eigenständiges, abhängigkeitsfreies Python-Modul und CLI-Werkzeug für **Open Ocean**, **BACH** und **beliebige Git-Repositories**. Es extrahiert prüfbare Dokumentations-Aussagen (Dateipfade, Python-AST-Symbole) aus Markdown-Dateien und klassifiziert jede Abweichung zwischen Dokumentation und gemessener Code-Realität deterministisch in eine der **3 Ursachen** anhand transparenter, frei kombinierbarer **Entscheidungsverarbeitungsregeln** ([`config/doc_machine.config.json`](config/doc_machine.config.json)).
+`doc-keeper` (`ellmos-doc-keeper`) ist ein eigenständiges, abhängigkeitsfreies Python-Modul und CLI-Werkzeug für **`open201miles` / `mile201`**, **`mile200 (Legacy)`** und **beliebige Git-Repositories**. Es extrahiert statisch prüfbare Dokumentations-Aussagen (Dateipfade, Python-AST-Symbole und Repository-CLI-Optionen) aus Markdown-Dateien, berücksichtigt transparente projektspezifische Ausnahmelisten, prüft Regeln fail-closed und klassifiziert jede Abweichung zwischen Dokumentation und gemessener Code-Realität deterministisch in eine der **3 Ursachen** anhand frei kombinierbarer **Entscheidungsverarbeitungsregeln** ([`config/doc_machine.config.json`](config/doc_machine.config.json)).
 
 ---
 
@@ -21,12 +21,13 @@
 1. [Terminal-Workflow-Vorschau](#sec-01-preview)
 2. [Architektur: Das 3-Ursachen-Dokumentationsmodell](#sec-02-architecture)
 3. [Deterministischer Audit- & Dispatch-Lebenszyklus (Sequenz)](#sec-03-sequence)
-4. [Schnellstart (CLI & Python-API)](#sec-04-quickstart)
-5. [Mit deinem LLM installieren (P-022)](#sec-05-llm-install)
-6. [Entscheidungsverarbeitungsregeln & Zweige](#sec-06-rules)
-7. [Agenten-Rollenprompts & Modul-Manifest](#sec-07-roles)
-8. [Repository-Struktur](#sec-08-structure)
-9. [Community, Governance & Lizenz](#sec-09-community)
+4. [Prüfabdeckung, Projektausnahmen & Grenzen (IST vs. SOLL)](#sec-04-coverage)
+5. [Schnellstart (CLI & Python-API)](#sec-05-quickstart)
+6. [Mit deinem LLM installieren (P-022)](#sec-06-llm-install)
+7. [Entscheidungsverarbeitungsregeln & Fail-Closed-Validierung](#sec-07-rules)
+8. [Agenten-Rollenprompts & Modul-Manifest](#sec-08-roles)
+9. [Repository-Struktur](#sec-09-structure)
+10. [Community, Governance & Lizenz](#sec-10-community)
 
 ---
 
@@ -40,7 +41,7 @@
 <a id="sec-02-architecture"></a>
 ## 2. Architektur: Das 3-Ursachen-Dokumentationsmodell
 
-Stellt `doc-keeper` eine Abweichung zwischen Dokumentation (`README*.md`, `SKILL*.md`, `docs/**/*.md`, `system/docs/help/*.txt`) und Code-Realität fest, überschreibt er niemals blind gewollte **SOLL**-Architektur:
+Stellt `doc-keeper` eine Abweichung zwischen Dokumentation (`README*.md`, `SKILL*.md`, `docs/**/*.md`) und Code-Realität fest, überschreibt er niemals blind gewollte **SOLL**-Architektur:
 
 | Ursache (`classify_doc_reality_diff()`) | Bedeutung | Transparente Aktionszweige (`selected_branches`) |
 |---|---|---|
@@ -55,9 +56,11 @@ flowchart TD
     classDef c2 fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0369a1
     classDef c3 fill:#ecfdf5,stroke:#059669,stroke-width:2px,color:#065f46
 
-    subgraph S1["1. Generische Claim-Extraktion & 3-Ursachen-Klassifikation"]
+    subgraph S1["1. Statische Claim-Extraktion, Ausnahmen & 3-Ursachen-Klassifikation"]
         EXT["extract_repo_claims(repo_root)
-Dateipfade + Python-AST-Symbole"]:::probe
+Pfade + Python-AST-Symbole + CLI-Optionen"]:::probe
+        EXC["claim_exceptions-Filter
+(.doc-keeper.json / pyproject.toml)"]:::probe
         CLS{"classify_doc_reality_diff()
 Prüft AST, Dateisystem, Plan-Doku & Git-Historie"}:::probe
         U1["Ursache 1: unintended_erosion
@@ -66,13 +69,13 @@ Prüft AST, Dateisystem, Plan-Doku & Git-Historie"}:::probe
 (In TODO.md / DECISIONS.md als geplant geführt)"]:::c2
         U3["Ursache 3: completed_terraforming_doc_lag
 (Code gewollt weiterentwickelt, Doku hinkt nach)"]:::c3
-        EXT --> CLS
+        EXT --> EXC --> CLS
         CLS --> U1
         CLS --> U2
         CLS --> U3
     end
 
-    subgraph S2["2. Transparente Entscheidungsverarbeitungsregeln (doc_machine.config.json)"]
+    subgraph S2["2. Fail-Closed Entscheidungsverarbeitungsregeln (doc_machine.config.json)"]
         RULE{"resolve_doc_machine_dispatch()
 Kombinierbare Aktionszweige"}:::probe
         B1["local_taskplan (P1/P2-Task)"]:::c3
@@ -95,32 +98,32 @@ Kombinierbare Aktionszweige"}:::probe
 <a id="sec-03-sequence"></a>
 ## 3. Deterministischer Audit- & Dispatch-Lebenszyklus
 
-`audit_repository()` orchestriert Claim-Extraktion, statische Prüfung, 3-Ursachen-Klassifikation und Regel-Routing ohne Code-Ausführung oder Netzwerkzugriffe:
+`audit_repository()` orchestriert das fail-closed Konfigurationsladen, die Claim-Extraktion, die projektspezifische Ausnahmefilterung, die statische Prüfung, die 3-Ursachen-Klassifikation und das Regel-Routing ohne Code-Ausführung oder Netzwerkzugriffe:
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant Op as Operator / CLI
+    participant Cfg as Konfig-Loader (classifier.py)
     participant Ext as Extraktor (extractor.py)
-    participant FS as Dateisystem & AST
+    participant FS as Dateisystem & Python-AST
     participant Git as Plan-Doku & Git-Historie
     participant Cls as 3-Ursachen-Klassifikator
-    participant Rtr as Regel-Router (doc_machine.config.json)
 
+    Op->>Cfg: load_doc_machine_config(repo_root)
+    Cfg-->>Op: Geprüfte Konfiguration oder DocKeeperConfigError (Exit 2)
     Op->>Ext: audit_repository(repo_root)
-    Ext->>Ext: extract_repo_claims(repo_root)
-    Ext->>FS: .py-Dateien mit ast.parse() scannen
-    FS-->>Ext: Definierte Python-Symbole & vorhandene Pfade
+    Ext->>Ext: extract_repo_claims(repo_root) & claim_exceptions filtern
+    Ext->>FS: .py-Dateien mit ast.parse() scannen (Symbole & CLI-Flags)
+    FS-->>Ext: Definierte Python-Symbole, CLI-Optionen & vorhandene Pfade
     Ext->>Git: TODO.md / DECISIONS.md / ROADMAP.md lesen
-    loop Für jeden extrahierten Dokumentations-Claim
-        alt Pfad oder AST-Symbol stimmt mit Realität überein
+    loop Für jeden nicht ausgenommenen Dokumentations-Claim
+        alt Pfad, AST-Symbol oder CLI-Flag stimmt mit Realität überein
             Ext->>Ext: aligned_claims erhöhen
         else Claim weicht von gemessener Realität ab
             Ext->>Git: git log -S Token-Historie prüfen
             Ext->>Cls: classify_doc_reality_diff(claim, evidence)
-            Cls->>Rtr: resolve_doc_machine_dispatch(cause, config)
-            Rtr-->>Cls: selected_branches + decision_rule_trace
-            Cls-->>Ext: Strukturierter Befund
+            Cls-->>Ext: Strukturierter Befund + decision_rule_trace
         end
     end
     Ext-->>Op: ellmos.doc-keeper-audit-report.v1 JSON
@@ -128,8 +131,46 @@ sequenceDiagram
 
 ---
 
-<a id="sec-04-quickstart"></a>
-## 4. Schnellstart (CLI & Python-API)
+<a id="sec-04-coverage"></a>
+## 4. Prüfabdeckung, Projektausnahmen & Grenzen (IST vs. SOLL)
+
+`doc-keeper` weist transparent aus, welche Aussagen heute statisch belegt werden (**IST**), was als geplantes **SOLL** offen ist und was bewusst außerhalb des Werkzeugs liegt:
+
+| Prüfbereich | Status | Verhalten & Abgrenzung |
+|---|---|---|
+| **`file_path`-Claims** | **IST (Belegt)** | Pfade in Backticks und Markdown-Links gegen Dateisystem, Plan-Doku und `git log -S`. |
+| **`python_symbol`-Claims** | **IST (Belegt)** | Aufrufsymbole in Backticks (z. B. `audit_repository()`) gegen `ast.parse()`-Funktions- und Klassendefinitionen. |
+| **`cli_flag`-Claims** | **IST (Belegt)** | Lange CLI-Optionen (`--flag`) in dokumentierten Aufrufen des eigenen Projekt-CLI (`[project.scripts]`, `ArgumentParser(prog=...)`, `python -m <pkg>`) statisch gegen `argparse`-, `optparse`- und `click`/`typer`-AST-Definitionen. Fremdwerkzeuge (`pip`, `pytest`, `git`) werden ignoriert. |
+| **Projektausnahmen `claim_exceptions`** | **IST (Belegt)** | Ausnahmelisten (`ignore_paths`, `ignore_symbols`, `ignore_cli_flags` mit Exakt-, Dateinamen- und `fnmatch`-Glob-Mustern) für nutzerseitig angelegte Laufzeitdateien und projektfremde Referenzen; transparent ausgewiesen in `summary.ignored_claims` und `ignored`. |
+| **Fail-Closed-Konfiguration** | **IST (Belegt)** | Defektes JSON/TOML, unbekannte Schlüssel oder ungültige Entscheidungszweige werfen `DocKeeperConfigError` (CLI-Exitcode `2`). |
+| **Terminologie-Kongruenz** | **IST (Belegt)** | `doc-keeper terminology --spec <json>` prüft Einzel- und Cross-Repo-Begriffe unter Wahrung von `legacy_wire_compat`. |
+| **HTTP-Routen & Typsignaturen** | **SOLL (`TASK-DK-01`)** | FastAPI-/Flask-Routen und Funktionssignatur-Abgleich sind geplant, noch nicht aktiv. |
+| **Direkter SQLite-Task-Dispatch** | **SOLL (`TASK-DK-02`)** | `audit` arbeitet strikt schreibgeschützt (read-only) und gibt `dispatch`-Empfehlungen aus, ohne `taskplan.db` zu ändern. |
+| **Zahlenangaben, Übersetzungen & Werbeaussagen** | **Außerhalb des Scopes** | Kennzahlen, Sprachqualität und inhaltliche Zusagen erfordern dedizierte Text- und Faktenprüfwerkzeuge. |
+
+### Projektspezifische Ausnahmeliste einrichten
+
+Lege `.doc-keeper.json` im Wurzelverzeichnis des Zielprojekts an (oder ergänze `[tool.doc-keeper.claim_exceptions]` in `pyproject.toml`), um nutzerseitig entstehende Konfigurationsdateien oder beabsichtigte Querverweise auf Nachbarprojekte sauber und nachvollziehbar auszunehmen:
+
+```json
+{
+  "claim_exceptions": {
+    "ignore_paths": [
+      "taskplan.toml",
+      "policy-registry.toml",
+      "config.toml",
+      "system/hub/*"
+    ],
+    "ignore_symbols": [],
+    "ignore_cli_flags": []
+  }
+}
+```
+
+---
+
+<a id="sec-05-quickstart"></a>
+## 5. Schnellstart (CLI & Python-API)
 
 ### Voraussetzungen & Installation
 
@@ -146,20 +187,24 @@ pip install -e .
 ### CLI-Verwendung
 
 ```bash
-# Beliebiges Repository prüfen und strukturierten JSON-Bericht ausgeben
+# Beliebiges Repository schreibgeschützt prüfen und JSON-Bericht ausgeben
 python -m doc_keeper audit /pfad/zum/repo --json
 
-# Prüfbericht in eine JSON-Datei schreiben
-python -m doc_keeper audit /pfad/zum/repo --output audit_report.json
+# Prüfbericht speichern und bei Befunden Exitcode 1 liefern
+python -m doc_keeper audit /pfad/zum/repo --output audit_report.json --fail-on-findings
 
-# Aktive Entscheidungsverarbeitungsregeln eines Repos anzeigen
+# Aktive fail-closed geprüfte Entscheidungsverarbeitungsregeln eines Repos anzeigen
 python -m doc_keeper rules /pfad/zum/repo
+
+# Einzel- oder Cross-Repo-Terminologieabgleich ausführen
+python -m doc_keeper terminology /pfad/zum/repo --spec terminology-congruence.v1.json --fail-on-violations
 ```
 
 ### Python-API
 
 ```python
 from doc_keeper import (
+    DocKeeperConfigError,
     audit_repository,
     classify_doc_reality_diff,
     extract_repo_claims,
@@ -175,8 +220,8 @@ print(report["summary"])
 
 ---
 
-<a id="sec-05-llm-install"></a>
-## 5. Mit deinem LLM installieren
+<a id="sec-06-llm-install"></a>
+## 6. Mit deinem LLM installieren
 
 Kopiere den folgenden Prompt in deinen KI-Assistenten, um `doc-keeper` sicher in einer isolierten virtuellen Umgebung zu installieren und zu prüfen (maschinenlesbare Details in [`llms.txt`](llms.txt), [`llm.txt`](llm.txt) und [`SKILL.md`](SKILL.md)):
 
@@ -189,14 +234,14 @@ Installiere und verifiziere https://github.com/open201miles/doc-keeper (bevorzug
 
 ---
 
-<a id="sec-06-rules"></a>
-## 6. Entscheidungsverarbeitungsregeln & Zweige
+<a id="sec-07-rules"></a>
+## 7. Entscheidungsverarbeitungsregeln & Fail-Closed-Validierung
 
-Regeln werden über `load_doc_machine_config()` aus `config/doc_machine.config.json` (und optionalen `config_override`-Dictionaries) geladen und unterstützen 5 kombinierbare Zweige (`AVAILABLE_DECISION_BRANCHES`):
+Regeln werden über `load_doc_machine_config()` fail-closed per Deep-Merge aus `config/doc_machine.config.json`, optionalem `[tool.doc-keeper]` in `pyproject.toml`, optionalem `.doc-keeper.json` sowie `config_override`-Dictionaries zusammengeführt und unterstützen 5 kombinierbare Zweige (`AVAILABLE_DECISION_BRANCHES`):
 
 | Zweig | Zweck |
 |---|---|
-| `local_taskplan` | P1- (`unintended_erosion`) oder P2-Aufgaben (`planned_terraforming_pending`) im Ocean-/BACH-Taskplan anlegen oder abgleichen |
+| `local_taskplan` | P1- (`unintended_erosion`) oder P2-Aufgaben (`planned_terraforming_pending`) im lokalen Taskplan anlegen oder abgleichen |
 | `local_doc_update` | Lokale Dokumentation und Übersetzungen nachziehen, wenn der Code vorauseilt (`completed_terraforming_doc_lag`) |
 | `user_notification` | Operator über GUI-Posteingang oder optionalen Telegram-Kanal benachrichtigen |
 | `local_genie_marblerun` | Mehrstufige lokale MarbleRun-Staffette (`wishes-come-true-local`) |
@@ -204,10 +249,10 @@ Regeln werden über `load_doc_machine_config()` aus `config/doc_machine.config.j
 
 ---
 
-<a id="sec-07-roles"></a>
-## 7. Agenten-Rollenprompts & Modul-Manifest
+<a id="sec-08-roles"></a>
+## 8. Agenten-Rollenprompts & Modul-Manifest
 
-`doc-keeper` wird als `ellmos.module.v2`-Modul ([`ellmos-module.v2.json`](ellmos-module.v2.json)) mit direkt einsetzbaren zweisprachigen Rollenprompts für Multi-Agenten-Workflows ausgeliefert:
+`doc-keeper` wird als `ellmos.module.v2`-Modul ([`ellmos-module.v2.json`](ellmos-module.v2.json)) inklusive `languages`, `docs`, `ui` und direkt einsetzbaren zweisprachigen Rollenprompts für Multi-Agenten-Workflows ausgeliefert:
 
 - Englischer Rollenprompt: [`prompts/DOC-KEEPER.en.md`](prompts/DOC-KEEPER.en.md)
 - Deutscher Rollenprompt: [`prompts/DOC-KEEPER.de.md`](prompts/DOC-KEEPER.de.md)
@@ -216,8 +261,8 @@ Regeln werden über `load_doc_machine_config()` aus `config/doc_machine.config.j
 
 ---
 
-<a id="sec-08-structure"></a>
-## 8. Repository-Struktur
+<a id="sec-09-structure"></a>
+## 9. Repository-Struktur
 
 ```text
 doc-keeper/
@@ -227,9 +272,10 @@ doc-keeper/
 ├── src/doc_keeper/
 │   ├── __init__.py                  # Öffentliche API-Exporte
 │   ├── __main__.py                  # Einstiegspunkt für `python -m doc_keeper`
-│   ├── classifier.py                # 3-Ursachen-Klassifikator & Regel-Router
-│   ├── cli.py                       # CLI (`audit`, `rules`)
-│   ├── extractor.py                 # Pfad- & Python-AST-Claim-Extraktor
+│   ├── classifier.py                # 3-Ursachen-Klassifikator & Fail-Closed-Router
+│   ├── cli.py                       # CLI (`audit`, `rules`, `terminology`)
+│   ├── extractor.py                 # Pfad-, Python-AST- & CLI-Flag-Extraktor
+│   ├── terminology.py               # Einzel- & Cross-Repo-Terminologieabgleich
 │   └── py.typed                     # PEP-561-Typisierungsmarker
 ├── tests/                           # Unit- & Vertragstest-Suite
 ├── SKILL.md                         # Produkt-Skill für LLMs (P-022)
@@ -239,8 +285,8 @@ doc-keeper/
 
 ---
 
-<a id="sec-09-community"></a>
-## 9. Community, Governance & Lizenz
+<a id="sec-10-community"></a>
+## 10. Community, Governance & Lizenz
 
 - **Lizenz:** [MIT-Lizenz](LICENSE) · [Drittanbieter-Lizenzen](THIRD_PARTY_LICENSES.md)
 - **Mitwirken:** [Beitragsrichtlinie (DE/EN)](CONTRIBUTING.md) · [Verhaltenskodex (DE/EN)](CODE_OF_CONDUCT.md)

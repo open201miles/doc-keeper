@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ellmos-doc-keeper"
 version = "0.1.0"
-description = "Reusable 3-Cause Documentation Auditor & Decision Rule Router for Ocean, BACH, and arbitrary Git repositories."
+description = "Reusable 3-Cause Documentation Auditor & Decision Rule Router for open201miles / mile201, mile200 (Legacy), and arbitrary Git repositories."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
