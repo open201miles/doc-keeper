@@ -10,8 +10,18 @@
             "local_genie_marblerun",
             "gitlab_wishes_come_true",
             "user_notification",
-            "wishes_redirect"
+            "wishes_redirect",
+            "local_doc_update"
         ],
+        "claim_exceptions": {
+            "ignore_paths": [],
+            "ignore_symbols": [],
+            "ignore_cli_flags": []
+        },
+        "cli_claim_extraction": {
+            "enabled": true,
+            "commands": []
+        },
         "decision_processing_rules": {
             "transparent": true,
             "configurable_per_trigger_and_cause": true,
@@ -73,11 +83,11 @@
             "enabled": false,
             "feature_tier": "developer_only",
             "required_tier": "ocean-dev",
-            "owner": "lukas",
+            "owner": "",
             "target_mode": "local_marblerun_chain",
             "target_chain": "wishes-come-true-local",
-            "local_genie_repo_path": "C:\\_Local_DEV\\repos\\local-genie",
-            "wishes_come_true_repo_path": "C:\\_Local_DEV\\repos\\wishes-come-true",
+            "local_genie_repo_path": "",
+            "wishes_come_true_repo_path": "",
             "redirect_on_causes": [
                 "unintended_erosion",
                 "planned_terraforming_pending"

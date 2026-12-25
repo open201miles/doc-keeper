@@ -1,6 +1,6 @@
 # doc-keeper (ellmos-doc-keeper) — LLM Entry Point
 
-> Deterministic 3-Cause Documentation Audit & Decision Rule Router for Ocean, BACH, and arbitrary Git repositories.
+> Deterministic 3-Cause Documentation Auditor, Terminology Congruence Checker & Decision Rule Router for `open201miles` / `mile201`, `mile200 (Legacy)`, and arbitrary Git repositories.
 
 - Package: `ellmos-doc-keeper`
 - Version: `0.1.0`
@@ -11,8 +11,8 @@
 - Bilingual Docs: `README.md` (EN), `README_de.md` (DE)
 - Agent Role Prompts: `prompts/DOC-KEEPER.en.md`, `prompts/DOC-KEEPER.de.md`
 - Module Manifest: `ellmos-module.v2.json`
-- Rule Config: `config/doc_machine.config.json`
-- Last-checked: `2026-11-22`
+- Rule Config: `config/doc_machine.config.json` (plus optional per-project `.doc-keeper.json` or `[tool.doc-keeper]`)
+- Last-checked: `2026-12-25`
 
 ## 1. Prerequisites
 - Python `>=3.10`
@@ -46,13 +46,17 @@ report = audit_repository(".")
 print(report["summary"])
 ```
 
-## Core Interfaces
+## Core Interfaces & Static Coverage (IST vs. SOLL)
+- Statically verified claim types (IST): `file_path`, `python_symbol`, `cli_flag` (`argparse`/`optparse`/`click`/`typer`), per-project `claim_exceptions` (`ignore_paths`, `ignore_symbols`, `ignore_cli_flags`), fail-closed config validation (`DocKeeperConfigError`), and `terminology` congruence (`TerminologySpecError`).
+- Out of scope / planned SOLL: HTTP routes & type signatures (`TASK-DK-01`), direct SQLite task insertion (`TASK-DK-02`), prose numbers, translation quality, and marketing statements.
 - CLI (`src/doc_keeper/cli.py`):
-  - `doc-keeper audit [repo] [--json] [--output PATH]`
+  - `doc-keeper audit [repo] [--json] [--output PATH] [--fail-on-findings]`
   - `doc-keeper rules [repo]`
+  - `doc-keeper terminology <repos...> --spec PATH [--include-tests] [--json] [--output PATH] [--fail-on-violations]`
 - Python API (`src/doc_keeper/__init__.py`):
-  - `extract_repo_claims(repo_root, doc_globs=...)`
+  - `extract_repo_claims(repo_root, doc_globs=..., include_cli_flags=True, cli_commands=(), apply_exceptions=False, config_override=None)`
   - `audit_repository(repo_root, doc_globs=..., config_override=...)`
   - `classify_doc_reality_diff(...)`
   - `resolve_doc_machine_dispatch(...)`
   - `load_doc_machine_config(workspace_root=..., config_override=...)`
+  - `audit_terminology_repository(...)` / `audit_terminology_cross_repo(...)`
