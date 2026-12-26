@@ -138,7 +138,7 @@ sequenceDiagram
 
 | Dimension | Status | Behaviour & Scope |
 |---|---|---|
-| **`file_path` claims** | **IST (Verified)** | Backticked paths and Markdown links checked against repository files, plan docs, and `git log -S`. |
+| **`file_path` claims** | **IST (Verified)** | Resolve Markdown links relative to the page and inline code paths relative to the repository. Check the target file within the repository, without testing URL fragments. Report missing paths against plans and file history. |
 | **`python_symbol` claims** | **IST (Verified)** | Backticked call symbols (e.g. `audit_repository()`) checked against `ast.parse()` function and class definitions. |
 | **`cli_flag` claims** | **IST (Verified)** | Long CLI flags (`--flag`) in documented invocations of the repository's own CLI (`[project.scripts]`, `ArgumentParser(prog=...)`, `python -m <pkg>`) checked statically against `argparse`, `optparse`, and `click`/`typer` AST calls. Third-party commands (`pip`, `pytest`, `git`) are ignored. |
 | **Per-project `claim_exceptions`** | **IST (Verified)** | Allowlists (`ignore_paths`, `ignore_symbols`, `ignore_cli_flags` with exact/basename/`fnmatch` globs) for user-created runtime files and cross-repository references; reported transparently in `summary.ignored_claims` and `ignored`. |

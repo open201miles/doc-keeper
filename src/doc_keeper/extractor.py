@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import posixpath
 import re
 import subprocess
 import sys
@@ -22,7 +23,7 @@ else:
         _STDLIB_TOMLLIB = None  # type: ignore[assignment]
 
 PATH_CLAIM_RE = re.compile(
-    r"(?:`([A-Za-z0-9_./-]+\.(?:py|json|toml|yaml|yml|sh|ps1|txt|astro|ts|js))`|\[[^\]]+\]\(([A-Za-z0-9_./-]+\.(?:py|json|toml|yaml|yml|sh|ps1|txt|astro|ts|js|md))\))"
+    r"(?:`([A-Za-z0-9_./-]+\.(?:py|json|toml|yaml|yml|sh|ps1|txt|astro|ts|js))`|\[[^\]]+\]\(([A-Za-z0-9_./-]+\.(?:py|json|toml|yaml|yml|sh|ps1|txt|astro|ts|js|md))(?:[?#][^\s)]*)?\))"
 )
 SYMBOL_CALL_RE = re.compile(r"`([a-zA-Z_][a-zA-Z0-9_]*)\(\)`")
 INLINE_CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
@@ -43,6 +44,18 @@ def _normalize_rel_path(raw: str) -> str:
     while norm.startswith("./"):
         norm = norm[2:]
     return norm
+
+
+def _repo_file(root: Path, target: str) -> bool:
+    """A claim is for a file inside this repository, never a sibling checkout."""
+    relative = PurePosixPath(target)
+    if relative.is_absolute() or ".." in relative.parts:
+        return False
+    try:
+        path = (root / target).resolve()
+        return path.is_relative_to(root) and path.is_file()
+    except (OSError, RuntimeError):
+        return False
 
 
 def _collect_python_symbols(repo_root: Path) -> set[str]:
@@ -517,6 +530,9 @@ def _existed_in_git_history(repo_root: Path, token: str, *, claim_type: str = ""
     if not (repo_root / ".git").exists():
         return False
     if claim_type == "file_path":
+        ref = PurePosixPath(token)
+        if ref.is_absolute() or ".." in ref.parts:
+            return False
         cmd = ["git", "-C", str(repo_root), "log", "-n", "1", "--oneline", "--", token]
     elif claim_type in {"python_symbol", "cli_flag"}:
         cmd = ["git", "-C", str(repo_root), "log", "-n", "1", "--oneline", f"-S{token}", "--", "*.py"]
@@ -565,7 +581,7 @@ def extract_repo_claims(
     doc_files: list[Path] = []
     for pattern in doc_globs:
         for p in root.glob(pattern):
-            if p.is_file() and p not in doc_files and p.name not in PLAN_DOC_NAMES:
+            if p not in doc_files and p.name not in PLAN_DOC_NAMES and _repo_file(root, p.relative_to(root).as_posix()):
                 doc_files.append(p)
 
     claims: list[dict[str, Any]] = []
@@ -579,14 +595,22 @@ def extract_repo_claims(
 
         # 1. File path claims
         for match in PATH_CLAIM_RE.finditer(text):
-            raw_path = _normalize_rel_path(match.group(1) or match.group(2) or "")
+            link = match.group(2)
+            raw_path = _normalize_rel_path(match.group(1) or link or "")
+            if link:
+                # A Markdown link is relative to its page, not the repository root.
+                # Preserve excess '..' so external references stay visible to exception rules.
+                raw_path = posixpath.normpath(posixpath.join(posixpath.dirname(rel_doc), raw_path))
             if (
                 not raw_path
                 or raw_path.startswith(("http://", "https://", "file://", "<"))
                 or "*" in raw_path
-                or "/" not in raw_path
-                and not (root / raw_path).exists()
-                and raw_path.endswith((".txt", ".json", ".py", ".sh", ".ps1"))
+                or (
+                    not link
+                    and "/" not in raw_path
+                    and not _repo_file(root, raw_path)
+                    and raw_path.endswith((".txt", ".json", ".py", ".sh", ".ps1"))
+                )
             ):
                 continue
             key = (rel_doc, "file_path", raw_path)
@@ -701,7 +725,7 @@ def audit_repository(
         target = item["target"]
         ctype = item["claim_type"]
         if ctype == "file_path":
-            matches = (root / target).exists()
+            matches = _repo_file(root, target)
         elif ctype == "cli_flag":
             matches = target in cli_flags
         else:

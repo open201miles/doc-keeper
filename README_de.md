@@ -138,7 +138,7 @@ sequenceDiagram
 
 | Prüfbereich | Status | Verhalten & Abgrenzung |
 |---|---|---|
-| **`file_path`-Claims** | **IST (Belegt)** | Pfade in Backticks und Markdown-Links gegen Dateisystem, Plan-Doku und `git log -S`. |
+| **`file_path`-Claims** | **IST (Belegt)** | Markdown-Links gelten relativ zur Seite, Pfade in Backticks relativ zum Projekt. Die Prüfung erwartet eine Datei im Projekt und lässt Sprungmarken außer Acht. Fehlende Pfade werden mit Plänen und Dateiverlauf abgeglichen. |
 | **`python_symbol`-Claims** | **IST (Belegt)** | Aufrufsymbole in Backticks (z. B. `audit_repository()`) gegen `ast.parse()`-Funktions- und Klassendefinitionen. |
 | **`cli_flag`-Claims** | **IST (Belegt)** | Lange CLI-Optionen (`--flag`) in dokumentierten Aufrufen des eigenen Projekt-CLI (`[project.scripts]`, `ArgumentParser(prog=...)`, `python -m <pkg>`) statisch gegen `argparse`-, `optparse`- und `click`/`typer`-AST-Definitionen. Fremdwerkzeuge (`pip`, `pytest`, `git`) werden ignoriert. |
 | **Projektausnahmen `claim_exceptions`** | **IST (Belegt)** | Ausnahmelisten (`ignore_paths`, `ignore_symbols`, `ignore_cli_flags` mit Exakt-, Dateinamen- und `fnmatch`-Glob-Mustern) für nutzerseitig angelegte Laufzeitdateien und projektfremde Referenzen; transparent ausgewiesen in `summary.ignored_claims` und `ignored`. |

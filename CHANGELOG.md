@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Resolve Markdown file links relative to their page and check the target within the repository. Keep missing local files, directories and external targets visible to the audit.
 - Per-project claim exceptions, fail-closed configuration, static CLI-flag claims & PB-17 manifest completion (2026-12-25):
   - Added configurable `claim_exceptions` (`ignore_paths` with exact/basename/`fnmatch` globs, `ignore_symbols`, `ignore_cli_flags`) loadable from `.doc-keeper.json`, `pyproject.toml` (`[tool.doc-keeper]`), `config/doc_machine.config.json`, or `config_override`, reported transparently via `summary.ignored_claims` and `ignored` (`T-20261224-374628261` Point 1).
   - Hardened `load_doc_machine_config()` and `resolve_doc_machine_dispatch()` to validate JSON/TOML configs, unknown keys, and decision branch names fail-closed via `DocKeeperConfigError` (CLI exit code `2` on `stderr`), replaced shallow updates with recursive deep-merge, and removed hardcoded local developer paths from public defaults (`TASKPLAN #501`).

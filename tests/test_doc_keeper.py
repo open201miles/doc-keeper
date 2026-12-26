@@ -379,3 +379,53 @@ def test_static_cli_flag_claims_argparse_click_typer_and_git_history(tmp_path: P
     iso_rep = audit_repository(isolated)
     assert iso_rep["findings"][0]["target"] == "--help"
     assert iso_rep["findings"][0]["cause"] == "completed_terraforming_doc_lag"
+
+
+def test_doc_links_belong_to_their_page_and_do_not_escape(tmp_path: Path):
+    root = tmp_path / "repo"
+    docs = root / "docs" / "guide"
+    docs.mkdir(parents=True)
+    (root / "overview.md").write_text("Overview", encoding="utf-8")
+    (docs / "local.md").write_text("Details", encoding="utf-8")
+    (root / "widget.py").write_text("", encoding="utf-8")
+    (tmp_path / "outside.md").write_text("Outside", encoding="utf-8")
+    (docs / "index.md").write_text(
+        "[Details](./local.md#one) [Home](../../overview.md) "
+        "[Wrong](overview.md) [Missing](absent.json) "
+        "[Outside](../../../outside.md) [Wrong tool](widget.py) "
+        "Repository file: `widget.py`.",
+        encoding="utf-8",
+    )
+    report = audit_repository(root)
+    assert report["summary"]["aligned_claims"] == 3
+    assert {item["target"] for item in report["findings"]} == {
+        "docs/guide/overview.md",
+        "docs/guide/absent.json",
+        "../outside.md",
+        "docs/guide/widget.py",
+    }
+    ignored = audit_repository(root, config_override={"claim_exceptions": {"ignore_paths": ["../*"]}})
+    assert [entry["target"] for entry in ignored["ignored"]] == ["../outside.md"]
+    assert len(ignored["findings"]) == 3
+
+
+def test_doc_path_probe_requires_a_repo_file(tmp_path: Path):
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "directory.md").mkdir()
+    (tmp_path / "neighbor.md").write_text("", encoding="utf-8")
+    (root / "README.md").write_text("[Folder](directory.md) [External](../neighbor.md)", encoding="utf-8")
+    assert {x["target"] for x in audit_repository(root)["findings"]} == {"directory.md", "../neighbor.md"}
+
+
+def test_doc_symlink_does_not_count_an_external_file(tmp_path: Path):
+    root = tmp_path / "project"
+    root.mkdir()
+    other = tmp_path / "shared.md"
+    other.write_text("", encoding="utf-8")
+    try:
+        (root / "link.md").symlink_to(other)
+    except OSError:
+        pytest.skip("Creating symlinks requires an additional OS permission")
+    (root / "README.md").write_text("[External](link.md)", encoding="utf-8")
+    assert [x["target"] for x in audit_repository(root)["findings"]] == ["link.md"]
