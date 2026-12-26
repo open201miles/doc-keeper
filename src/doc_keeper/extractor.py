@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .classifier import classify_doc_reality_diff, load_doc_machine_config
+from .classifier import DocKeeperConfigError, _classify, load_doc_machine_config
 
 if sys.version_info >= (3, 11):
     import tomllib as _STDLIB_TOMLLIB
@@ -224,13 +224,18 @@ def _collect_python_cli_metadata(repo_root: Path) -> tuple[set[str], set[str]]:
         if py_file.name == "__main__.py":
             flags.update(_manual_cli_flags(tree))
         local_functions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+        typer_modules: set[str] = set()
+        typer_runners: set[str] = set()
         uses_typer = False
         typer_apps: set[str] = set()
         for top_node in ast.walk(tree):
             if isinstance(top_node, ast.Import):
+                typer_modules.update(alias.asname or "typer" for alias in top_node.names if alias.name == "typer")
                 if any(alias.name == "typer" or alias.name.startswith("typer.") for alias in top_node.names):
                     uses_typer = True
             elif isinstance(top_node, ast.ImportFrom):
+                if top_node.module == "typer" and not top_node.level:
+                    typer_runners.update(alias.asname or "run" for alias in top_node.names if alias.name == "run")
                 if top_node.module == "typer" or (top_node.module and top_node.module.startswith("typer.")):
                     uses_typer = True
             elif (
@@ -243,9 +248,23 @@ def _collect_python_cli_metadata(repo_root: Path) -> tuple[set[str], set[str]]:
                     if isinstance(tgt, ast.Name):
                         typer_apps.add(tgt.id)
 
+        # A single-command Typer application need not have an app or a decorator.
+        single_commands: set[str] = set()
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call) or not call.args or not isinstance(call.args[0], ast.Name):
+                continue
+            func = call.func
+            if (isinstance(func, ast.Name) and func.id in typer_runners) or (
+                isinstance(func, ast.Attribute) and func.attr == "run"
+                and isinstance(func.value, ast.Name) and func.value.id in typer_modules
+            ):
+                single_commands.add(call.args[0].id)
+
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                is_typer_cmd = False
+                is_typer_cmd = node.name in single_commands and node in tree.body
+                if is_typer_cmd:
+                    flags.update({"--help", "-h"})
                 for dec in node.decorator_list:
                     dec_target = dec.func if isinstance(dec, ast.Call) else dec
                     dec_name = _call_func_name(dec_target)
@@ -292,7 +311,7 @@ def _collect_python_cli_metadata(repo_root: Path) -> tuple[set[str], set[str]]:
                         for s_arg in spec_call.args:
                             if isinstance(s_arg, ast.Constant) and isinstance(s_arg.value, str):
                                 explicit_param_flags.extend(_add_split_option_tokens(s_arg.value, flags))
-                    if not explicit_param_flags and (is_typer_cmd or spec_call is not None):
+                    if not explicit_param_flags and (spec_call is not None or (is_typer_cmd and def_node is not None)):
                         kebab = arg_node.arg.strip("_").replace("_", "-")
                         if kebab:
                             flags.add(f"--{kebab}")
@@ -639,6 +658,16 @@ def _existed_in_git_history(repo_root: Path, token: str, *, claim_type: str = ""
         return False
 
 
+def _repository_root(path: str | Path) -> Path:
+    try:
+        root = Path(path).resolve()
+        if root.is_dir():
+            return root
+    except (OSError, RuntimeError) as exc:
+        raise DocKeeperConfigError(f"Cannot resolve repository directory: {path}") from exc
+    raise DocKeeperConfigError(f"Not a repository directory: {path}")
+
+
 def extract_repo_claims(
     repo_root: str | Path,
     doc_globs: tuple[str, ...] = ("README*.md", "SKILL*.md", "docs/**/*.md"),
@@ -649,9 +678,20 @@ def extract_repo_claims(
     config_override: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Extract verifiable file-path, Python-symbol, and CLI-flag claims from documentation files."""
-    root = Path(repo_root).resolve()
+    root = _repository_root(repo_root)
     cfg = load_doc_machine_config(workspace_root=root, config_override=config_override)
 
+    return _extract_claims(root, doc_globs, cfg, include_cli_flags, cli_commands, apply_exceptions)
+
+
+def _extract_claims(
+    root: Path,
+    doc_globs: tuple[str, ...],
+    cfg: dict[str, Any],
+    include_cli_flags: bool = True,
+    cli_commands: Iterable[str] = (),
+    apply_exceptions: bool = False,
+) -> list[dict[str, Any]]:
     cli_cfg = cfg.get("cli_claim_extraction") or {}
     cli_enabled = include_cli_flags and bool(cli_cfg.get("enabled", True))
     extra_cmds: list[str] = list(cli_commands) + list(cli_cfg.get("commands") or [])
@@ -767,16 +807,12 @@ def audit_repository(
     config_override: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run a complete 3-Cause Documentation Audit on `repo_root` (`ellmos.doc-keeper-audit-report.v1`)."""
-    root = Path(repo_root).resolve()
+    root = _repository_root(repo_root)
     cfg = load_doc_machine_config(workspace_root=root, config_override=config_override)
     cli_cfg = cfg.get("cli_claim_extraction") or {}
     cli_enabled = bool(cli_cfg.get("enabled", True))
 
-    raw_claims = extract_repo_claims(
-        root,
-        doc_globs=doc_globs,
-        config_override=config_override,
-    )
+    raw_claims = _extract_claims(root, doc_globs, cfg)
 
     exc_cfg = cfg.get("claim_exceptions") or {}
     probed_claims: list[dict[str, Any]] = []
@@ -827,15 +863,14 @@ def audit_repository(
         existed_before = _existed_in_git_history(root, target, claim_type=ctype)
         code_advanced = not in_plan and not existed_before
 
-        diff = classify_doc_reality_diff(
+        diff = _classify(
+            cfg,
             claim_statement=item["claim_statement"],
             doc_source=item["doc_source"],
             reality_matches_doc=False,
             code_has_newer_intentional_change=code_advanced,
             planned_in_roadmap_or_decisions=in_plan,
             previously_worked_in_reality=existed_before and not in_plan,
-            config_override=config_override,
-            workspace_root=root,
         )
         diff["claim_type"] = ctype
         diff["target"] = target

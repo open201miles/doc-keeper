@@ -6,7 +6,7 @@
 |----------|--------|-------|
 | Secrets | :green_circle: OK | 0 Secrets in getrackten Dateien; AST- und Text-Scan sauber |
 | Private Data (PII) | :green_circle: OK | 0 personenbezogene Entwicklerdaten oder PII in getrackten Dateien |
-| Hardcoded Paths | :green_circle: OK | Keine hardcodierten Entwickler-Pfade (`C:\_Local_DEV` bereinigt); portable Defaults |
+| Hardcoded Paths | :green_circle: OK | Keine hardcodierten Entwicklerpfade, portable Defaults |
 | Database Files | :green_circle: OK | 0 `.db` oder SQLite-Dateien im Repository getrackt |
 | .env Files | :green_circle: OK | 0 `.env`-Dateien getrackt; `.gitignore` schützt Umgebungsvariablen |
 | BACH Internals | :green_circle: OK | 0 BACH-interne Dokumente; eigenständiges, portables Audit-Werkzeug |

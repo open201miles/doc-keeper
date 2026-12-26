@@ -148,6 +148,8 @@ sequenceDiagram
 | **Direkter SQLite-Task-Dispatch** | **SOLL (`TASK-DK-02`)** | `audit` arbeitet strikt schreibgeschützt (read-only) und gibt `dispatch`-Empfehlungen aus, ohne `taskplan.db` zu ändern. |
 | **Zahlenangaben, Übersetzungen & Werbeaussagen** | **Außerhalb des Scopes** | Kennzahlen, Sprachqualität und inhaltliche Zusagen erfordern dedizierte Text- und Faktenprüfwerkzeuge. |
 
+Die Prüfung erfordert ein vorhandenes Verzeichnis. Bei einem ungültigen Verzeichnis oder einer fehlerhaften Konfiguration endet sie mit Exitcode 2 und einer Meldung auf der Standardfehlerausgabe. Jede Prüfung liest die Konfiguration einmal. Unter Python 3.10 ohne tomli sind explizite TOML-Tabellen für doc-keeper vorgesehen. Verwende diese Tabellen anstelle von Inline-Einstellungen oder installiere tomli für vollständige TOML-Unterstützung. Die statische CLI-Prüfung erkennt auch eine benannte Funktion als Argument von `typer.run(main)`.
+
 ### Projektspezifische Ausnahmeliste einrichten
 
 Lege `.doc-keeper.json` im Wurzelverzeichnis des Zielprojekts an (oder ergänze `[tool.doc-keeper.claim_exceptions]` in `pyproject.toml`), um nutzerseitig entstehende Konfigurationsdateien oder beabsichtigte Querverweise auf Nachbarprojekte sauber und nachvollziehbar auszunehmen:

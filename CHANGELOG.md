@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Reject invalid audit roots and ambiguous TOML settings. Reuse a single configuration snapshot per audit and recognize standalone Typer commands.
 - Check options read from the application argument vector and distinguish local option helpers from Click decorators.
 - Resolve Markdown file links relative to their page and check the target within the repository. Keep missing local files, directories and external targets visible to the audit.
 - Per-project claim exceptions, fail-closed configuration, static CLI-flag claims & PB-17 manifest completion (2026-12-25):

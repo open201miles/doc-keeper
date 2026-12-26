@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -263,11 +264,16 @@ def test_dogfood_self_audit_clean():
 
 
 def test_zero_personal_paths_and_secrets():
-    """Verify zero personal/workstation paths and credentials in tracked src/ and config/."""
-    personal_path_re = re.compile(r"[C-Z]:\\(?:Users\\[a-zA-Z0-9_.-]+|_Local_DEV)", re.IGNORECASE)
+    """Verify zero personal/workstation paths and credentials in source, configuration and documentation."""
+    personal_path_re = re.compile(r"[A-Z]:[\\/](?:Users[\\/][a-zA-Z0-9_.-]+|_Local_DEV)", re.IGNORECASE)
     secret_key_re = re.compile(r"(?:api[_-]?key|secret[_-]?token)\s*=\s*['\"][a-zA-Z0-9]{20,}['\"]", re.IGNORECASE)
 
     scan_files = list((REPO_ROOT / "src").rglob("*.py")) + list((REPO_ROOT / "config").rglob("*.json"))
+    if (REPO_ROOT / ".git").exists():
+        tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "*.md"], cwd=REPO_ROOT)
+        scan_files.extend(REPO_ROOT / name for name in tracked.decode("utf-8").split("\0") if name)
+    else:
+        scan_files.extend(REPO_ROOT.rglob("*.md"))
     for file_path in scan_files:
         text = file_path.read_text(encoding="utf-8")
         assert not personal_path_re.search(text), f"Hardcoded local path found in {file_path}"

@@ -118,8 +118,6 @@ ALLOWED_DOC_MACHINE_KEYS: frozenset[str] = frozenset(
     }
 )
 
-_PYPROJECT_OPT_IN_RE = re.compile(r"^\s*\[tool\.doc[-_]keeper", re.MULTILINE)
-
 DEFAULT_DOC_MACHINE_CONFIG: dict[str, Any] = {
     "schema": "ellmos.doc-machine.config.v1",
     "execution_locality": "local_ocean_bach_only",
@@ -593,6 +591,10 @@ def _parse_minimal_toml_doc_keeper(text: str, path: Path) -> dict[str, Any]:
     lines = text.splitlines()
     idx = 0
     current_subpath: list[str] | None = None
+    spelling: str | None = None
+    table: list[str] = []
+    sections: set[tuple[str, ...]] = set()
+    names = {"doc-keeper", "doc_keeper"}
 
     while idx < len(lines):
         raw_line = lines[idx]
@@ -608,17 +610,30 @@ def _parse_minimal_toml_doc_keeper(text: str, path: Path) -> dict[str, Any]:
         if clean_line.startswith("["):
             if not clean_line.endswith("]"):
                 raise DocKeeperConfigError(f"Malformed TOML section header in {path}: {clean_line!r}")
-            header = clean_line[1:-1].strip()
-            if header in ("tool.doc-keeper", "tool.doc_keeper"):
-                current_subpath = []
-            elif header.startswith(("tool.doc-keeper.", "tool.doc_keeper.")):
-                prefix = "tool.doc-keeper." if header.startswith("tool.doc-keeper.") else "tool.doc_keeper."
-                current_subpath = [p.strip() for p in header[len(prefix) :].split(".") if p.strip()]
-            else:
-                current_subpath = None
+            array_table = clean_line.startswith("[[")
+            header = clean_line[2:-2] if array_table else clean_line[1:-1]
+            table = [key.strip().strip("\"'") for key in header.split(".")]
+            current_subpath = None
+            if len(table) >= 2 and table[0] == "tool" and table[1] in names:
+                if array_table:
+                    raise DocKeeperConfigError(f"Expected a doc-keeper table in {path}, not an array")
+                if spelling is not None and spelling != table[1]:
+                    raise DocKeeperConfigError(f"Ambiguous doc-keeper table names in {path}")
+                spelling = table[1]
+                current_subpath = table[2:]
+                if tuple(table) in sections or not all(table):
+                    raise DocKeeperConfigError(f"Invalid or duplicate doc-keeper table in {path}")
+                sections.add(tuple(table))
             continue
 
         if current_subpath is None:
+            # This small fallback cannot interpret inline tables. Never silently skip one.
+            key_parts = table + [part.strip().strip("\"'") for part in clean_line.partition("=")[0].split(".")]
+            inline_tool = key_parts == ["tool"] and re.search(
+                r"[{,]\s*['\"]?doc[-_]keeper['\"]?\s*[=.]", clean_line.partition("=")[2]
+            )
+            if inline_tool or (len(key_parts) >= 2 and key_parts[0] == "tool" and key_parts[1] in names):
+                raise DocKeeperConfigError(f"Use [tool.doc-keeper] tables or install tomli to read {path}")
             continue
         if "=" not in clean_line:
             raise DocKeeperConfigError(f"Malformed TOML assignment in {path}: {clean_line!r}")
@@ -655,7 +670,7 @@ def _parse_minimal_toml_doc_keeper(text: str, path: Path) -> dict[str, Any]:
                     f"TOML table conflict at `{part}` in {path}: existing value is not a table"
                 )
             cursor = nxt_cursor
-        if not isinstance(cursor, dict) or isinstance(cursor.get(key), dict):
+        if not isinstance(cursor, dict) or key in cursor:
             raise DocKeeperConfigError(f"TOML key conflict at `{key}` in {path}")
         cursor[key] = val
 
@@ -667,9 +682,6 @@ def _load_pyproject_doc_keeper(pyproject_path: Path) -> dict[str, Any] | None:
         raw_text = pyproject_path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise DocKeeperConfigError(f"Cannot read {pyproject_path}: {exc}") from exc
-
-    if not _PYPROJECT_OPT_IN_RE.search(raw_text):
-        return None
 
     if _STDLIB_TOMLLIB is not None:
         try:
@@ -740,7 +752,7 @@ def resolve_doc_machine_dispatch(
     trigger: str = "deterministic_doc_scan",
     branches_override: Sequence[str] | None = None,
     config_override: dict[str, Any] | None = None,
-    workspace_root: Path | None = None,
+    workspace_root: str | Path | None = None,
     active_tier: str = "ocean-dev",
 ) -> dict[str, Any]:
     """Transparent & Configurable Decision Processing Rule Engine (`ellmos-doc-keeper`)."""
@@ -748,6 +760,21 @@ def resolve_doc_machine_dispatch(
         raise DocKeeperConfigError(f"Unknown cause {cause!r}; allowed: {sorted(VALID_CAUSES)}")
 
     cfg = load_doc_machine_config(workspace_root=workspace_root, config_override=config_override)
+    return _dispatch(
+        cfg, cause=cause, task_action=task_action, trigger=trigger,
+        branches_override=branches_override, active_tier=active_tier,
+    )
+
+
+def _dispatch(
+    cfg: dict[str, Any],
+    *,
+    cause: str,
+    task_action: str,
+    trigger: str = "deterministic_doc_scan",
+    branches_override: Sequence[str] | None = None,
+    active_tier: str = "ocean-dev",
+) -> dict[str, Any]:
     locality = str(cfg.get("execution_locality") or "local_ocean_bach_only")
     rules = cfg.get("decision_processing_rules") or {}
     cause_routing = rules.get("cause_routing") or {}
@@ -900,16 +927,38 @@ def classify_doc_reality_diff(
     linked_task_id: str | None = None,
     task_status: str | None = None,
     config_override: dict[str, Any] | None = None,
-    workspace_root: Path | None = None,
+    workspace_root: str | Path | None = None,
     active_tier: str = "ocean-dev",
 ) -> dict[str, Any]:
     """Deterministic 3-Cause Classifier & Action Router for Documentation <-> Reality Diffs."""
+    cfg = load_doc_machine_config(workspace_root=workspace_root, config_override=config_override)
+    return _classify(
+        cfg, claim_statement=claim_statement, doc_source=doc_source, reality_matches_doc=reality_matches_doc,
+        code_has_newer_intentional_change=code_has_newer_intentional_change,
+        planned_in_roadmap_or_decisions=planned_in_roadmap_or_decisions,
+        previously_worked_in_reality=previously_worked_in_reality, linked_task_id=linked_task_id,
+        task_status=task_status, active_tier=active_tier,
+    )
+
+
+def _classify(
+    cfg: dict[str, Any],
+    *,
+    claim_statement: str,
+    doc_source: str,
+    reality_matches_doc: bool,
+    code_has_newer_intentional_change: bool = False,
+    planned_in_roadmap_or_decisions: bool = False,
+    previously_worked_in_reality: bool = False,
+    linked_task_id: str | None = None,
+    task_status: str | None = None,
+    active_tier: str = "ocean-dev",
+) -> dict[str, Any]:
     if reality_matches_doc:
-        dispatch = resolve_doc_machine_dispatch(
+        dispatch = _dispatch(
+            cfg,
             cause="aligned",
             task_action="none",
-            config_override=config_override,
-            workspace_root=workspace_root,
             active_tier=active_tier,
         )
         return {
@@ -927,11 +976,10 @@ def classify_doc_reality_diff(
 
     # Cause 3: Completed Terraforming in code with lagging docs
     if code_has_newer_intentional_change and (task_status == "done" or not planned_in_roadmap_or_decisions):
-        dispatch = resolve_doc_machine_dispatch(
+        dispatch = _dispatch(
+            cfg,
             cause="completed_terraforming_doc_lag",
             task_action="none",
-            config_override=config_override,
-            workspace_root=workspace_root,
             active_tier=active_tier,
         )
         return {
@@ -950,11 +998,10 @@ def classify_doc_reality_diff(
     # Cause 2: Planned Terraforming pending (doc is ahead of code)
     if planned_in_roadmap_or_decisions and not previously_worked_in_reality:
         task_act = "check_or_adjust_existing_task" if linked_task_id else "create_terraforming_task"
-        dispatch = resolve_doc_machine_dispatch(
+        dispatch = _dispatch(
+            cfg,
             cause="planned_terraforming_pending",
             task_action=task_act,
-            config_override=config_override,
-            workspace_root=workspace_root,
             active_tier=active_tier,
         )
         return {
@@ -972,11 +1019,10 @@ def classify_doc_reality_diff(
         }
 
     # Cause 1: Unintended Erosion / Drift (code broke unintentionally)
-    dispatch = resolve_doc_machine_dispatch(
+    dispatch = _dispatch(
+        cfg,
         cause="unintended_erosion",
         task_action="create_bugfix_terraforming_task",
-        config_override=config_override,
-        workspace_root=workspace_root,
         active_tier=active_tier,
     )
     return {

@@ -148,6 +148,8 @@ sequenceDiagram
 | **Direct SQLite task dispatch** | **SOLL (`TASK-DK-02`)** | `audit` is strictly read-only and emits `dispatch` metadata without mutating `taskplan.db`. |
 | **Prose numbers, translations & marketing claims** | **Out of Scope** | Numeric claims, translation fluency, and semantic promises require dedicated text/fact review tools. |
 
+An audit needs an existing directory. Invalid roots and configuration errors exit with code 2 and a message on standard error. Each audit reads the configuration once. Python 3.10 without tomli supports explicit TOML tables for doc-keeper. Use those tables instead of inline settings, or install tomli for full TOML support. The static CLI check also recognizes a named function passed to `typer.run(main)`.
+
 ### Configuring Per-Project Exceptions
 
 Create `.doc-keeper.json` in the target repository root (or add `[tool.doc-keeper.claim_exceptions]` in `pyproject.toml`) to exclude runtime user config files or intentional cross-repository path references without hiding them silently:

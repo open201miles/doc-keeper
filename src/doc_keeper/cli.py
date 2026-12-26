@@ -82,7 +82,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     try:
-        report = audit_repository(Path(args.repo).resolve())
+        report = audit_repository(args.repo)
     except DocKeeperConfigError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

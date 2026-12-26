@@ -487,3 +487,102 @@ def main(argv):
 """, encoding="utf-8")
     flags, _ = _collect_python_cli_metadata(tmp_path)
     assert flags == set()
+
+
+@pytest.mark.parametrize("as_file", [False, True])
+def test_bad_root_is_a_configuration_error(tmp_path, capsys, as_file):
+    root = tmp_path / "not-a-directory"
+    if as_file:
+        root.touch()
+    for entry in (audit_repository, extract_repo_claims):
+        with pytest.raises(DocKeeperConfigError):
+            entry(root)
+    assert cli_main(["audit", str(root), "--json", "--fail-on-findings"]) == 2
+    streams = capsys.readouterr()
+    assert not streams.out and "ERROR:" in streams.err
+
+
+def test_file_claims_do_not_depend_on_neighbor_files(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    readme = root / "README.md"
+    readme.write_text("`../other/file.json` `/outside/server.py`", encoding="utf-8")
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other/file.json").touch()
+    assert {f["target"] for f in audit_repository(root)["findings"]} == {"../other/file.json", "/outside/server.py"}
+
+
+@pytest.mark.parametrize("minimal", [False, True])
+@pytest.mark.parametrize("source", [
+    '[tool."doc-keeper"]\ntypo = 1',
+    '[ tool.doc-keeper ]\ntypo = 1',
+    '[tool]\ndoc-keeper = { typo = 1 }',
+    '[[tool.doc-keeper]]\ntypo = 1',
+    'tool = { doc-keeper = { typo = 1 } }',
+    '[tool.doc-keeper]\n[tool.doc_keeper]',
+    '[tool.doc-keeper]\n[tool."doc_keeper".claim_exceptions]',
+    '[tool.doc-keeper]\nschema = "bad"\nschema = "ellmos.doc-machine.config.v1"',
+])
+def test_toml_variants_never_hide_invalid_config(tmp_path, monkeypatch, source, minimal):
+    from doc_keeper import classifier
+
+    if minimal:
+        monkeypatch.setattr(classifier, "_STDLIB_TOMLLIB", None)
+    (tmp_path / "pyproject.toml").write_text(source, encoding="utf-8")
+    with pytest.raises(DocKeeperConfigError):
+        load_doc_machine_config(tmp_path)
+
+
+def test_toml_valid_quoted_and_inline_config(tmp_path, monkeypatch):
+    from doc_keeper import classifier
+
+    project = tmp_path / "pyproject.toml"
+    if classifier._STDLIB_TOMLLIB:
+        project.write_text('[tool]\ndoc-keeper = { cli_claim_extraction = { enabled = false } }', encoding="utf-8")
+        assert not load_doc_machine_config(tmp_path)["cli_claim_extraction"]["enabled"]
+    project.write_text('[ tool."doc-keeper".cli_claim_extraction ]\nenabled = false', encoding="utf-8")
+    assert not load_doc_machine_config(tmp_path)["cli_claim_extraction"]["enabled"]
+    monkeypatch.setattr(classifier, "_STDLIB_TOMLLIB", None)
+    assert not load_doc_machine_config(tmp_path)["cli_claim_extraction"]["enabled"]
+
+
+@pytest.mark.parametrize("prefix, runner", [
+    ("import typer", "typer.run"),
+    ("import typer as ty", "ty.run"),
+    ("from typer import run as start", "start"),
+])
+def test_typer_run_only_uses_the_selected_function(tmp_path, prefix, runner):
+    from doc_keeper.extractor import _collect_python_cli_metadata
+
+    (tmp_path / "single.py").write_text(
+        f"{prefix}\n"
+        "def main(name: str, save_copy: bool = False): pass\n"
+        "def other(ignored: bool = False): pass\n"
+        f"if __name__ == '__main__': {runner}(main)\n"
+        "other_tool.run(other)\n", encoding="utf-8",
+    )
+    flags, _ = _collect_python_cli_metadata(tmp_path)
+    assert {"--save-copy", "--no-save-copy", "--help", "-h"} <= flags
+    assert "--ignored" not in flags and "--name" not in flags
+    (tmp_path / "pyproject.toml").write_text('[project.scripts]\nsingle = "single:main"', encoding="utf-8")
+    (tmp_path / "README.md").write_text("`single --help --save-copy --ignored`", encoding="utf-8")
+    result = audit_repository(tmp_path)
+    assert result["summary"]["aligned_claims"] == 2
+    assert [f["target"] for f in result["findings"]] == ["--ignored"]
+
+
+def test_audit_uses_one_config_snapshot(tmp_path, monkeypatch):
+    from doc_keeper import classifier
+
+    (tmp_path / "README.md").write_text("`pkg/one.py` `pkg/two.py`", encoding="utf-8")
+    (tmp_path / ".doc-keeper.json").write_text("{}", encoding="utf-8")
+    original = classifier._load_json_config_file
+    reads = []
+
+    def track(path):
+        reads.append(path)
+        return original(path)
+
+    monkeypatch.setattr(classifier, "_load_json_config_file", track)
+    assert len(audit_repository(str(tmp_path))["findings"]) == 2
+    assert len(reads) == 1
