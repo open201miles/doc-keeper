@@ -121,6 +121,89 @@ def _extract_call_from_default_or_annotated(ann: ast.AST | None, default: ast.AS
     return None
 
 
+def _scope_nodes(fn: ast.FunctionDef) -> Iterable[ast.AST]:
+    """Visit one local scope without attributing another function's options to it."""
+    stack = list(fn.body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda,
+                             ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            continue
+        yield node
+        stack.extend(ast.iter_child_nodes(node))
+
+
+def _manual_cli_flags(tree: ast.Module) -> set[str]:
+    """Follow simple argv slices and direct module-level dispatch. Do not execute the CLI."""
+    funcs = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    if "main" not in funcs or not any(isinstance(node, ast.Import) and any(
+            name.name == "sys" and not name.asname for name in node.names) for node in tree.body):
+        return set()
+    if not any(isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "main"
+               for statement in tree.body if isinstance(statement, ast.If)
+               and ast.unparse(statement.test) == "__name__ == '__main__'" for call in ast.walk(statement)):
+        return set()
+
+    def is_sequence(node: ast.AST, known: set[str]) -> bool:
+        if isinstance(node, ast.IfExp):
+            return (isinstance(node.orelse, ast.Name) and node.orelse.id == "argv"
+                    and ast.unparse(node.test) == "argv is None" and is_sequence(node.body, known))
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):
+            return is_sequence(node.value, known)
+        return (isinstance(node, ast.Name) and node.id in known) or (
+            isinstance(node, ast.Attribute) and node.attr == "argv"
+            and isinstance(node.value, ast.Name) and node.value.id == "sys"
+        )
+
+    def reads_option(fn: ast.FunctionDef) -> bool:
+        params = fn.args.args
+        if len(params) < 2:
+            return False
+        sequence, flag = params[0].arg, params[1].arg
+        return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                   and node.func.attr == "index" and isinstance(node.func.value, ast.Name)
+                   and node.func.value.id == sequence and node.args
+                   and isinstance(node.args[0], ast.Name) and node.args[0].id == flag
+                   for node in _scope_nodes(fn))
+
+    flags: set[str] = set()
+    queue = [("main", False)]
+    visited: set[tuple[str, bool]] = set()
+    while queue:
+        name, passed = queue.pop()
+        if (name, passed) in visited:
+            continue
+        visited.add((name, passed))
+        fn = funcs[name]
+        sequences = {fn.args.args[0].arg} if passed and fn.args.args else set()
+        nodes = list(_scope_nodes(fn))
+        assignments = sorted((n for n in nodes if isinstance(n, ast.Assign)), key=lambda n: n.lineno)
+        redefined = set()
+        for assign in assignments:
+            if len(assign.targets) == 1 and isinstance(assign.targets[0], ast.Name):
+                target = assign.targets[0].id
+                if target in sequences:
+                    redefined.add(target)
+                if target not in redefined and is_sequence(assign.value, sequences):
+                    sequences.add(target)
+        sequences.difference_update(redefined)
+        for node in nodes:
+            value = None
+            if (isinstance(node, ast.Compare) and len(node.ops) == 1
+                    and isinstance(node.ops[0], (ast.In, ast.NotIn))
+                    and is_sequence(node.comparators[0], sequences)):
+                value = node.left
+            elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                  and node.func.id in funcs and node.args and is_sequence(node.args[0], sequences)):
+                if len(node.args) > 1 and reads_option(funcs[node.func.id]):
+                    value = node.args[1]
+                else:
+                    queue.append((node.func.id, True))
+            if isinstance(value, ast.Constant) and isinstance(value.value, str) and AST_FLAG_TOKEN_RE.fullmatch(value.value):
+                flags.add(value.value)
+    return flags
+
+
 def _collect_python_cli_metadata(repo_root: Path) -> tuple[set[str], set[str]]:
     """Statically extract CLI option flags and `ArgumentParser(prog=...)` names from non-test `.py` files."""
     flags: set[str] = set()
@@ -138,6 +221,9 @@ def _collect_python_cli_metadata(repo_root: Path) -> tuple[set[str], set[str]]:
         except SyntaxError:
             continue
 
+        if py_file.name == "__main__.py":
+            flags.update(_manual_cli_flags(tree))
+        local_functions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
         uses_typer = False
         typer_apps: set[str] = set()
         for top_node in ast.walk(tree):
@@ -240,6 +326,8 @@ def _collect_python_cli_metadata(repo_root: Path) -> tuple[set[str], set[str]]:
                             _add_split_option_tokens(arg.value, flags)
 
                 elif fname in {"add_argument", "add_option", "option", "Option"}:
+                    if isinstance(node.func, ast.Name) and fname in local_functions:
+                        continue  # A local helper named option is not a Click decorator.
                     has_bool_opt_action = any(
                         kw.arg == "action" and _is_boolean_optional_action(kw.value) for kw in node.keywords
                     )

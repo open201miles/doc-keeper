@@ -429,3 +429,61 @@ def test_doc_symlink_does_not_count_an_external_file(tmp_path: Path):
         pytest.skip("Creating symlinks requires an additional OS permission")
     (root / "README.md").write_text("[External](link.md)", encoding="utf-8")
     assert [x["target"] for x in audit_repository(root)["findings"]] == ["link.md"]
+
+
+def test_manual_cli_reads_are_grounded_in_sys_argv_and_an_actual_reader(tmp_path):
+    from doc_keeper.extractor import _collect_python_cli_metadata
+
+    pkg = tmp_path / "demo"
+    pkg.mkdir()
+    (pkg / "__main__.py").write_text("""
+import sys
+
+def option(tokens, name, default=""):
+    if name not in tokens:
+        return default
+    place = tokens.index(name)
+    return tokens[place + 1]
+
+def never(args):
+    return "--unreachable" in args
+
+def not_reader(tokens, name):
+    return name
+
+def process(args):
+    print("sample --in-prose")
+    if "--rebuild" in args:
+        return option(args, "--input", "")
+    return "--ignored" in ["--ignored"] or not_reader(args, "--misleading")
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    rest = args[1:]
+    unrelated = ["--other"]
+    def nested(rest):
+        return "--shadowed" in rest
+    if "--other" in unrelated or option(unrelated, "--another"):
+        return
+    if "--without-report" not in rest:
+        option(rest, "--platform")
+    return process(rest)
+
+if __name__ == "__main__":
+    main()
+""", encoding="utf-8")
+    (pkg / "helpers.py").write_text("import sys\nflag = '--module' in sys.argv\n", encoding="utf-8")
+    flags, _ = _collect_python_cli_metadata(tmp_path)
+    assert flags == {"--input", "--rebuild", "--platform", "--without-report"}
+
+
+def test_manual_cli_does_not_infer_failed_options_from_names_alone(tmp_path):
+    from doc_keeper.extractor import _collect_python_cli_metadata
+
+    (tmp_path / "__main__.py").write_text("""
+def main(argv):
+    args = ["--from-fixture"]
+    return "--from-fixture" in args or _option(argv, "--missing-reader")
+""", encoding="utf-8")
+    flags, _ = _collect_python_cli_metadata(tmp_path)
+    assert flags == set()
