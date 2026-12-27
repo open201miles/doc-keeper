@@ -497,9 +497,12 @@ def test_bad_root_is_a_configuration_error(tmp_path, capsys, as_file):
     for entry in (audit_repository, extract_repo_claims):
         with pytest.raises(DocKeeperConfigError):
             entry(root)
-    assert cli_main(["audit", str(root), "--json", "--fail-on-findings"]) == 2
-    streams = capsys.readouterr()
-    assert not streams.out and "ERROR:" in streams.err
+    for command in (["audit", str(root), "--json", "--fail-on-findings"], ["rules", str(root)]):
+        assert cli_main(command) == 2
+        streams = capsys.readouterr()
+        assert not streams.out and "ERROR:" in streams.err
+    with pytest.raises(DocKeeperConfigError):
+        load_doc_machine_config(root)
 
 
 def test_file_claims_do_not_depend_on_neighbor_files(tmp_path):

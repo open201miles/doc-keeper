@@ -55,7 +55,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "rules":
         try:
-            cfg = load_doc_machine_config(Path(args.repo).resolve())
+            cfg = load_doc_machine_config(args.repo)
         except DocKeeperConfigError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2

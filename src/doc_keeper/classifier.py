@@ -706,6 +706,16 @@ def _load_pyproject_doc_keeper(pyproject_path: Path) -> dict[str, Any] | None:
     return _normalize_and_validate_doc_block(dk_fallback, source=f"{pyproject_path} [tool.doc-keeper]")
 
 
+def _repository_root(path: str | Path) -> Path:
+    try:
+        root = Path(path).resolve()
+        if root.is_dir():
+            return root
+    except (OSError, RuntimeError) as exc:
+        raise DocKeeperConfigError(f"Cannot resolve repository directory: {path}") from exc
+    raise DocKeeperConfigError(f"Not a repository directory: {path}")
+
+
 def load_doc_machine_config(
     workspace_root: str | Path | None = None,
     config_override: dict[str, Any] | None = None,
@@ -719,11 +729,11 @@ def load_doc_machine_config(
     4. `<workspace_root>/.doc-keeper.json` (if present)
     5. `config_override` (if provided)
 
-    Raises `DocKeeperConfigError` if any present config file or override is unreadable or invalid.
+    Raises `DocKeeperConfigError` for a non-directory workspace or unreadable or invalid configuration.
     """
     cfg = deepcopy(DEFAULT_DOC_MACHINE_CONFIG)
     if workspace_root is not None:
-        root = Path(workspace_root)
+        root = _repository_root(workspace_root)
         cfg_path = root / "config" / "doc_machine.config.json"
         if cfg_path.is_file():
             _deep_merge_dict(cfg, _load_json_config_file(cfg_path))

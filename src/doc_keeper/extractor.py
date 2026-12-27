@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from .classifier import DocKeeperConfigError, _classify, load_doc_machine_config
+from .classifier import _classify, _repository_root, load_doc_machine_config
 
 if sys.version_info >= (3, 11):
     import tomllib as _STDLIB_TOMLLIB
@@ -656,16 +656,6 @@ def _existed_in_git_history(repo_root: Path, token: str, *, claim_type: str = ""
         return res.returncode == 0 and bool(res.stdout.strip())
     except (OSError, subprocess.TimeoutExpired):
         return False
-
-
-def _repository_root(path: str | Path) -> Path:
-    try:
-        root = Path(path).resolve()
-        if root.is_dir():
-            return root
-    except (OSError, RuntimeError) as exc:
-        raise DocKeeperConfigError(f"Cannot resolve repository directory: {path}") from exc
-    raise DocKeeperConfigError(f"Not a repository directory: {path}")
 
 
 def extract_repo_claims(
