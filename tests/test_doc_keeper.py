@@ -409,6 +409,28 @@ def test_doc_links_belong_to_their_page_and_do_not_escape(tmp_path: Path):
     assert len(ignored["findings"]) == 3
 
 
+def test_root_links_resolve_from_the_repository_root(tmp_path: Path):
+    guide = tmp_path / "docs" / "guide"
+    guide.mkdir(parents=True)
+    (tmp_path / "docs" / "setup.md").write_text("Setup", encoding="utf-8")
+    (guide / "index.md").write_text("[Ok](/docs/setup.md) [Gone](/docs/gone.md) [Out](/../out.md)", encoding="utf-8")
+    report = audit_repository(tmp_path)
+    assert report["summary"]["aligned_claims"] == 1
+    assert {item["target"] for item in report["findings"]} == {"docs/gone.md", "../out.md"}
+
+
+def test_config_files_with_a_byte_order_mark_are_read(tmp_path: Path):
+    (tmp_path / "README.md").write_text("[A](a.md) [B](b.md)", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.doc-keeper.claim_exceptions]\nignore_paths = ["a.md"]\n', encoding="utf-8-sig"
+    )
+    report = audit_repository(tmp_path)
+    assert [item["target"] for item in report["findings"]] == ["b.md"]
+    assert [item["target"] for item in report["ignored"]] == ["a.md"]
+    (tmp_path / ".doc-keeper.json").write_text('{"claim_exceptions": {"ignore_paths": ["b.md"]}}', encoding="utf-8-sig")
+    assert "b.md" not in {item["target"] for item in audit_repository(tmp_path)["findings"]}
+
+
 def test_doc_path_probe_requires_a_repo_file(tmp_path: Path):
     root = tmp_path / "project"
     root.mkdir()

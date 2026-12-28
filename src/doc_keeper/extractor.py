@@ -370,7 +370,7 @@ def _read_pyproject_scripts(repo_root: Path) -> tuple[set[str], set[str]]:
     if not pyproject_path.is_file():
         return scripts, modules
     try:
-        raw_text = pyproject_path.read_text(encoding="utf-8", errors="ignore")
+        raw_text = pyproject_path.read_text(encoding="utf-8-sig", errors="ignore")
     except OSError:
         return scripts, modules
 
@@ -716,9 +716,10 @@ def _extract_claims(
             link = match.group(2)
             raw_path = _normalize_rel_path(match.group(1) or link or "")
             if link:
-                # A Markdown link is relative to its page, not the repository root.
+                # A Markdown link is relative to its page; GitHub resolves a leading '/' from the repository root.
                 # Preserve excess '..' so external references stay visible to exception rules.
-                raw_path = posixpath.normpath(posixpath.join(posixpath.dirname(rel_doc), raw_path))
+                base = "" if raw_path.startswith("/") else posixpath.dirname(rel_doc)
+                raw_path = posixpath.normpath(posixpath.join(base, raw_path.lstrip("/")))
             if (
                 not raw_path
                 or raw_path.startswith(("http://", "https://", "file://", "<"))

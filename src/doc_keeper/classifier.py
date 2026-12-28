@@ -466,7 +466,7 @@ def _normalize_and_validate_doc_block(raw_container: Any, *, source: str) -> dic
 
 def _load_json_config_file(path: Path) -> dict[str, Any]:
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise DocKeeperConfigError(f"Configuration file unreadable or invalid JSON: {path} ({exc})") from exc
     return _normalize_and_validate_doc_block(raw, source=str(path))
@@ -679,7 +679,7 @@ def _parse_minimal_toml_doc_keeper(text: str, path: Path) -> dict[str, Any]:
 
 def _load_pyproject_doc_keeper(pyproject_path: Path) -> dict[str, Any] | None:
     try:
-        raw_text = pyproject_path.read_text(encoding="utf-8")
+        raw_text = pyproject_path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         raise DocKeeperConfigError(f"Cannot read {pyproject_path}: {exc}") from exc
 
