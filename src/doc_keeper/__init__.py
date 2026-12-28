@@ -2,6 +2,7 @@
 from .classifier import (
     AVAILABLE_DECISION_BRANCHES,
     DEFAULT_DOC_MACHINE_CONFIG,
+    DocKeeperConfigError,
     classify_doc_reality_diff,
     load_doc_machine_config,
     resolve_doc_machine_dispatch,
@@ -18,6 +19,7 @@ from .terminology import (
 __all__ = [
     "AVAILABLE_DECISION_BRANCHES",
     "DEFAULT_DOC_MACHINE_CONFIG",
+    "DocKeeperConfigError",
     "TerminologySpecError",
     "audit_repository",
     "audit_terminology_cross_repo",

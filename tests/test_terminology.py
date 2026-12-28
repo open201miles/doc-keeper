@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from doc_keeper import (
     TerminologySpecError,
     audit_terminology_cross_repo,

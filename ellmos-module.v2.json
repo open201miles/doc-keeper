@@ -7,10 +7,22 @@
   "kind": "tool",
   "status": "active",
   "visibility": "public",
+  "description": "Deterministic 3-Cause Documentation Auditor, Terminology Congruence Checker, and Decision Rule Router.",
+  "description_i18n": {
+    "de": "Deterministischer 3-Ursachen-Dokumentationsprüfer, Terminologie-Abgleich und Entscheidungs-Router für Dateipfade, Python-Symbole und CLI-Optionen.",
+    "en": "Deterministic 3-Cause documentation auditor, terminology congruence checker, and decision rule router for file paths, Python symbols, and CLI flags."
+  },
+  "package": "ellmos-doc-keeper",
+  "entrypoints": {
+    "library": "doc_keeper",
+    "cli": "python -m doc_keeper",
+    "skill": "SKILL.md"
+  },
   "provides": [
     "doc-keeper",
     "three-cause-doc-audit",
-    "decision-processing-rules"
+    "decision-processing-rules",
+    "terminology-congruence-audit"
   ],
   "requires": [],
   "optional": [
@@ -21,8 +33,24 @@
   "surfaces": [
     "library",
     "cli",
-    "workflow"
+    "workflow",
+    "skill"
   ],
+  "languages": [
+    "en",
+    "de"
+  ],
+  "docs": {
+    "entry": "README.md",
+    "readme": "README.md",
+    "doc_de": "README_de.md",
+    "skill_entry": "SKILL.md",
+    "changelog": "CHANGELOG.md",
+    "languages": [
+      "en",
+      "de"
+    ]
+  },
   "ui": {
     "agent_only": false,
     "surfaces": [
