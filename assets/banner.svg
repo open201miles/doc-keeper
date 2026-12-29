@@ -106,7 +106,7 @@
     <!-- Top Category Badge -->
     <g transform="translate(0, 48)">
       <rect width="272.8" height="24" rx="5" fill="#06b6d4" fill-opacity="0.14" stroke="#06b6d4" stroke-width="1"/>
-      <text x="12" y="16" class="font-mono" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#06b6d4">ELLMOS-AI // AUDIT // TERRAFORMING</text>
+      <text x="12" y="16" class="font-mono" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#06b6d4">MILE201 // AUDIT // TERRAFORMING</text>
     </g>
 
     <!-- Repository Title -->
@@ -138,7 +138,7 @@
 
         <g transform="translate(578, 0)">
           <rect width="143" height="30" rx="15" fill="#0f172a" stroke="#f59e0b" stroke-width="1.2"/>
-          <text x="71.5" y="19" class="font-sans" font-size="12" font-weight="600" fill="#f1f5f9" text-anchor="middle">🌊 Ocean &amp; BACH</text>
+          <text x="71.5" y="19" class="font-sans" font-size="12" font-weight="600" fill="#f1f5f9" text-anchor="middle">📁 Any Repository</text>
         </g>
         
     </g>
